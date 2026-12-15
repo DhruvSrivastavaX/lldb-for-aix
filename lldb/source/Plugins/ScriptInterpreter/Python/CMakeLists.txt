@@ -18,14 +18,12 @@ if (LLDB_ENABLE_LIBEDIT)
   list(APPEND LLDB_LIBEDIT_LIBS LibEdit::LibEdit)
 endif()
 
-add_subdirectory(Interfaces)
-if (UNIX AND ${CMAKE_SYSTEM_NAME} MATCHES "AIX")
+if (UNIX AND CMAKE_SYSTEM_NAME MATCHES "AIX")
   remove_definitions("-D_XOPEN_SOURCE=700")
   add_definitions("-D_ALL_SOURCE")
 endif()
 
 
-add_lldb_library(lldbPluginScriptInterpreterPython PLUGIN
 set(python_plugin_sources
   PythonDataObjects.cpp
   PythonReadline.cpp
@@ -138,3 +136,4 @@ endif()
 
 target_include_directories(lldbPluginScriptInterpreterPython
   PUBLIC ${Python3_INCLUDE_DIRS})
+

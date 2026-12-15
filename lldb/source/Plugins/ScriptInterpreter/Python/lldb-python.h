@@ -45,6 +45,17 @@ static llvm::Expected<bool> *g_fcxx_modules_workaround [[maybe_unused]];
 #define Py_LIMITED_API LLDB_MINIMUM_PYTHON_VERSION
 #endif
 
+#if defined(_AIX)
+// AIX: these types are not defined once _XOPEN_SOURCE is removed, but
+// Python.h needs them.
+typedef unsigned int uint;
+#if (defined(HAVE_SSIZE64_T))
+#undef ssize64_t
+#endif
+typedef long long ssize64_t;
+typedef long long offset_t;
+#endif
+
 // Include python for non windows machines
 #include <Python.h>
 
