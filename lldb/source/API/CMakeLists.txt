@@ -40,7 +40,7 @@ add_custom_target(lldb-sbapi-dwarf-enums
 set_target_properties(lldb-sbapi-dwarf-enums PROPERTIES FOLDER "LLDB/Tablegenning")
 
 if(CMAKE_SYSTEM_NAME MATCHES "AIX")
-add_lldb_library(liblldb STATIC ${option_framework}
+add_lldb_library(liblldb SHARED ${option_framework}
   SBAddress.cpp
   SBAddressRange.cpp
   SBAddressRangeList.cpp

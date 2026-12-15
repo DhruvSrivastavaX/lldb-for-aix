@@ -39,7 +39,12 @@
 #include <lwp.h>
 #endif
 
+#if defined(_AIX)
+#include <sys/ldr.h>
+#endif
+
 #include <csignal>
+#include <vector>
 
 #include "lldb/Host/FileAction.h"
 #include "lldb/Host/FileSystem.h"
@@ -352,25 +357,38 @@ bool Host::ResolveExecutableInBundle(FileSpec &file) { return false; }
 #if defined(_AIX)
 
 #include <stdio.h>
-extern char **p_xargv;
+// extern char **p_xargv;
 
 #endif
 
 FileSpec Host::GetModuleFileSpecForHostAddress(const void *host_addr) {
   FileSpec module_filespec;
 #ifdef _AIX
-  // TODO: As the current AIX LLDB is static, we don't need dladdr which is
-  // only for shared library, Below is the hack to find the module name
-  // for static LLDB
-  // FIXME: If LLDB is later built as shared library, we have to find the way simillar to dladdr
-  // since AIX does not support the dladdr API.
-  if (host_addr == reinterpret_cast<void *>(HostInfoBase::ComputeSharedLibraryDirectory)) {
-    // FIXME: AIX dladdr return "lldb" for this case
-    if (p_xargv[0]) {
-      module_filespec.SetFile(p_xargv[0], FileSpec::Style::native);
+  // AIX does not support dladdr. Use loadquery(L_GETINFO) to walk the list of
+  // modules loaded in this process and find the one whose text or data
+  // segment contains host_addr.
+  std::vector<char> buffer(4096);
+  while (::loadquery(L_GETINFO, buffer.data(), buffer.size()) == -1) {
+    if (errno != ENOMEM)
+      return module_filespec;
+    buffer.resize(buffer.size() * 2);
+  }
+
+  const char *cur = buffer.data();
+  const uintptr_t addr = reinterpret_cast<uintptr_t>(host_addr);
+  while (true) {
+    const struct ld_info *info = reinterpret_cast<const struct ld_info *>(cur);
+    const uintptr_t text_start = reinterpret_cast<uintptr_t>(info->ldinfo_textorg);
+    const uintptr_t data_start = reinterpret_cast<uintptr_t>(info->ldinfo_dataorg);
+    if ((addr >= text_start && addr < text_start + info->ldinfo_textsize) ||
+        (addr >= data_start && addr < data_start + info->ldinfo_datasize)) {
+      module_filespec.SetFile(info->ldinfo_filename, FileSpec::Style::native);
       FileSystem::Instance().Resolve(module_filespec);
       return module_filespec;
     }
+    if (info->ldinfo_next == 0)
+      break;
+    cur += info->ldinfo_next;
   }
 #else
 #if !defined(__ANDROID__)
